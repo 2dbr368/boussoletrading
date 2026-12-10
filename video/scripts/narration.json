@@ -1,0 +1,39 @@
+{
+  "intro": [
+    "Point marché du jeudi dix décembre.",
+    "Le marché tourne autour du dollar, qui reste fort après la hausse de taux de la Fed.",
+    "Mais la réaction a été moins nette que prévu."
+  ],
+  "fed": [
+    "Hier, la Fed a relevé son taux de zéro virgule vingt-cinq point,",
+    "dans une fourchette de quatre à quatre virgule vingt-cinq pour cent.",
+    "C'est la deuxième hausse de l'année, votée à l'unanimité.",
+    "Et ses projections indiquent au moins deux autres hausses en deux mille vingt-sept, pour presque tous ses dirigeants."
+  ],
+  "dxy": [
+    "La réaction du dollar s'est faite en deux temps.",
+    "Juste après l'annonce, le D X Y, l'indice du dollar, est monté au-dessus de cent cinq virgule vingt.",
+    "Puis il s'est retourné, et a fini la journée en baisse.",
+    "Ce jeudi matin, il se tenait vers cent quatre virgule soixante-dix."
+  ],
+  "why": [
+    "Pourquoi ?",
+    "Le marché avait déjà entièrement intégré la hausse de décembre.",
+    "Et une décision déjà intégrée dans les prix fait peu bouger la devise."
+  ],
+  "cpi": [
+    "Côté inflation, l'indice des prix américain, publié aujourd'hui, ressort à trois virgule sept pour cent sur un an, comme le mois précédent.",
+    "L'inflation de base, hors énergie et alimentation, passe à deux virgule neuf pour cent, contre deux virgule six avant.",
+    "Le chiffre est conforme aux attentes."
+  ],
+  "concl": [
+    "À retenir :",
+    "l'inflation reste bien au-dessus de deux pour cent.",
+    "La Fed peut donc continuer à monter ses taux,",
+    "ce qui soutient le dollar."
+  ],
+  "outro": [
+    "Boussole Trading.",
+    "Un biais fondamental. Une exécution technique."
+  ]
+}

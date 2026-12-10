@@ -1,26 +1,40 @@
 import React from 'react';
 import {
   AbsoluteFill,
+  Audio,
   Easing,
   Sequence,
   interpolate,
+  staticFile,
   spring,
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
 import {C, dm, sora} from './theme';
+import voice from './voice.json';
 
-// ---------- Timeline (frames @ 30 fps) ----------
-const S = {
-  intro: {from: 0, dur: 150},
-  fed: {from: 150, dur: 330},
-  dxy: {from: 480, dur: 390},
-  why: {from: 870, dur: 210},
-  cpi: {from: 1080, dur: 360},
-  concl: {from: 1440, dur: 210},
-  outro: {from: 1650, dur: 150},
-};
-export const TOTAL_FRAMES = S.outro.from + S.outro.dur; // 1800 = 60 s
+// ---------- Timeline (frames @ 30 fps), driven by the voice-over ----------
+const FPS = 30;
+const LEAD = 12; // voice starts 0.4 s into each scene
+const TAIL = 24; // breathing room after the last sentence
+type SceneId = keyof typeof voice;
+const ORDER: SceneId[] = ['intro', 'fed', 'dxy', 'why', 'cpi', 'concl', 'outro'];
+const EXTRA: Partial<Record<SceneId, number>> = {outro: 75}; // time to read the disclaimer
+
+const S = (() => {
+  const out = {} as Record<SceneId, {from: number; dur: number}>;
+  let from = 0;
+  for (const id of ORDER) {
+    const dur = LEAD + Math.ceil(voice[id].duration * FPS) + TAIL + (EXTRA[id] ?? 0);
+    out[id] = {from, dur};
+    from += dur;
+  }
+  return out;
+})();
+export const TOTAL_FRAMES = S.outro.from + S.outro.dur;
+
+/** Frame (relative to its scene) where sentence i of the scene starts. */
+const at = (id: SceneId, i: number) => LEAD + Math.round(voice[id].starts[i] * FPS);
 
 // ---------- Helpers ----------
 const ease = Easing.bezier(0.22, 1, 0.36, 1);
@@ -203,7 +217,7 @@ const Background: React.FC = () => {
 // ---------- Scenes ----------
 const Intro: React.FC = () => {
   const frame = useCurrentFrame();
-  const usd = useEnter(18);
+  const usd = useEnter(at('intro', 1) + 6);
   const pulse = 1 + Math.sin(frame / 8) * 0.015;
   return (
     <Scene dur={S.intro.dur}>
@@ -234,7 +248,7 @@ const Intro: React.FC = () => {
         >
           USD
         </div>
-        <Rise delay={34} style={{marginTop: 50}}>
+        <Rise delay={at('intro', 2)} style={{marginTop: 50}}>
           <div style={{fontFamily: dm, fontSize: 44, lineHeight: 1.4, color: C.muted}}>
             Toujours fort après la hausse de la Fed…
             <br />
@@ -252,10 +266,10 @@ const Fed: React.FC = () => {
       <Eyebrow>🇺🇸 USD · LA FED</Eyebrow>
       <Title>La Fed relève ses taux et en annonce d'autres</Title>
 
-      <Rise delay={20} style={{marginTop: 60}}>
+      <Rise delay={at('fed', 0) + 20} style={{marginTop: 60}}>
         <Card style={{display: 'flex', alignItems: 'center', gap: 40}}>
           <div style={{fontFamily: sora, fontWeight: 700, fontSize: 130, color: C.up, lineHeight: 1}}>
-            +<Count to={0.25} delay={24} />
+            +<Count to={0.25} delay={at('fed', 0) + 24} />
           </div>
           <div style={{fontFamily: dm, fontSize: 40, color: C.muted, lineHeight: 1.3}}>
             point de
@@ -265,7 +279,7 @@ const Fed: React.FC = () => {
         </Card>
       </Rise>
 
-      <Rise delay={44} style={{marginTop: 28}}>
+      <Rise delay={at('fed', 1) + 6} style={{marginTop: 28}}>
         <Card>
           <div style={{fontFamily: dm, fontSize: 32, color: C.muted}}>Nouvelle fourchette</div>
           <div style={{fontFamily: sora, fontWeight: 700, fontSize: 84, color: C.ink, marginTop: 6}}>
@@ -275,13 +289,13 @@ const Fed: React.FC = () => {
       </Rise>
 
       <div style={{display: 'flex', gap: 28, marginTop: 28}}>
-        <Rise delay={70} style={{flex: 1}}>
+        <Rise delay={at('fed', 2) + 6} style={{flex: 1}}>
           <Card style={{height: '100%'}}>
             <div style={{fontFamily: sora, fontWeight: 700, fontSize: 64, color: C.accent}}>2ᵉ</div>
             <div style={{fontFamily: dm, fontSize: 32, color: C.muted, marginTop: 8}}>hausse de l'année</div>
           </Card>
         </Rise>
-        <Rise delay={82} style={{flex: 1}}>
+        <Rise delay={at('fed', 2) + 40} style={{flex: 1}}>
           <Card style={{height: '100%'}}>
             <div style={{fontFamily: sora, fontWeight: 700, fontSize: 64, color: C.accent}}>Unanime</div>
             <div style={{fontFamily: dm, fontSize: 32, color: C.muted, marginTop: 8}}>vote des dirigeants</div>
@@ -289,7 +303,7 @@ const Fed: React.FC = () => {
         </Rise>
       </div>
 
-      <Rise delay={120} style={{marginTop: 28}}>
+      <Rise delay={at('fed', 3)} style={{marginTop: 28}}>
         <Card style={{borderColor: C.accent}}>
           <div style={{fontFamily: dm, fontSize: 32, color: C.accent, fontWeight: 700, letterSpacing: '0.08em'}}>
             PROJECTIONS
@@ -300,7 +314,7 @@ const Fed: React.FC = () => {
         </Card>
       </Rise>
 
-      <Source delay={130}>Axios</Source>
+      <Source delay={at('fed', 3) + 10}>Axios</Source>
     </Scene>
   );
 };
@@ -410,16 +424,19 @@ const DxyChart: React.FC<{reveal: number; frame: number}> = ({reveal, frame}) =>
 const Dxy: React.FC = () => {
   const frame = useCurrentFrame();
   // Draw the line in two beats: up move, then reversal.
-  const reveal = interpolate(frame, [30, 120, 170, 290], [0, 0.36, 0.36, 1], {
+  const a1 = at('dxy', 1);
+  const a2 = at('dxy', 2);
+  const a3 = at('dxy', 3);
+  const reveal = interpolate(frame, [a1, a1 + 100, a2, a3 + 50], [0, 0.36, 0.36, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.inOut(Easing.cubic),
   });
-  const beat1 = interpolate(frame, [95, 115, 160, 175], [0, 1, 1, 0], {
+  const beat1 = interpolate(frame, [a1 + 60, a1 + 80, a2 - 15, a2], [0, 1, 1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const beat2 = interpolate(frame, [180, 200], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const beat2 = interpolate(frame, [a2 + 5, a2 + 25], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
 
   return (
     <Scene dur={S.dxy.dur}>
@@ -484,7 +501,7 @@ const Step: React.FC<{n: string; color: string; text: React.ReactNode}> = ({n, c
 
 const Why: React.FC = () => {
   const frame = useCurrentFrame();
-  const fill = interpolate(frame, [30, 90], [0, 100], {
+  const fill = interpolate(frame, [at('why', 1), at('why', 1) + 60], [0, 100], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: ease,
@@ -495,7 +512,7 @@ const Why: React.FC = () => {
         <Eyebrow>POURQUOI ?</Eyebrow>
         <Title size={84}>La hausse de décembre était déjà dans les prix</Title>
 
-        <Rise delay={24} style={{marginTop: 70}}>
+        <Rise delay={at('why', 1) - 10} style={{marginTop: 70}}>
           <div style={{fontFamily: dm, fontSize: 34, color: C.muted, marginBottom: 18}}>
             Hausse anticipée par le marché
           </div>
@@ -520,7 +537,7 @@ const Why: React.FC = () => {
           </div>
         </Rise>
 
-        <Rise delay={100} style={{marginTop: 70}}>
+        <Rise delay={at('why', 2)} style={{marginTop: 70}}>
           <Card style={{borderColor: C.accent}}>
             <div style={{fontFamily: dm, fontSize: 46, lineHeight: 1.4, color: C.ink}}>
               Une décision <b style={{color: C.accent}}>déjà intégrée</b> fait peu bouger la devise.
@@ -607,17 +624,17 @@ const Cpi: React.FC = () => (
     <Eyebrow>CPI US · PUBLIÉ AUJOURD'HUI</Eyebrow>
     <Title>Une inflation conforme aux attentes</Title>
 
-    <CpiTile label="Inflation sur un an" value={3.7} prev="3,7 %" delay={24} tag="STABLE" tagColor={C.muted} />
+    <CpiTile label="Inflation sur un an" value={3.7} prev="3,7 %" delay={at('cpi', 0) + 40} tag="STABLE" tagColor={C.muted} />
     <CpiTile
       label="Inflation de base (hors énergie et alimentation)"
       value={2.9}
       prev="2,6 %"
-      delay={60}
+      delay={at('cpi', 1)}
       tag="EN HAUSSE"
       tagColor={C.down}
     />
 
-    <Rise delay={150} style={{marginTop: 36}}>
+    <Rise delay={at('cpi', 2)} style={{marginTop: 36}}>
       <div style={{fontFamily: dm, fontSize: 44, lineHeight: 1.4, color: C.ink}}>
         L'inflation reste <b style={{color: C.accent}}>bien au-dessus de 2 %</b>.
       </div>
@@ -638,11 +655,11 @@ const Conclusion: React.FC = () => {
         {items.map((it, i) => (
           <React.Fragment key={it.t}>
             {i > 0 && (
-              <Rise delay={14 + i * 30 - 8}>
+              <Rise delay={at('concl', i + 1) - 8}>
                 <div style={{fontFamily: sora, fontSize: 70, color: C.accent, textAlign: 'center', lineHeight: 1.2}}>↓</div>
               </Rise>
             )}
-            <Rise delay={14 + i * 30}>
+            <Rise delay={at('concl', i + 1)}>
               <Card style={i === 2 ? {borderColor: C.up, background: 'rgba(76,195,138,0.10)'} : undefined}>
                 <div style={{fontFamily: sora, fontWeight: 700, fontSize: i === 2 ? 64 : 52, color: it.c, lineHeight: 1.2}}>
                   {it.t}
@@ -669,7 +686,7 @@ const Outro: React.FC = () => {
             Boussole Trading
           </div>
         </Rise>
-        <Rise delay={18} style={{marginTop: 20}}>
+        <Rise delay={at('outro', 1)} style={{marginTop: 20}}>
           <div style={{fontFamily: dm, fontSize: 40, color: C.muted, textAlign: 'center', lineHeight: 1.4}}>
             Un biais fondamental.
             <br />
@@ -677,7 +694,7 @@ const Outro: React.FC = () => {
           </div>
         </Rise>
       </div>
-      <Rise delay={30}>
+      <Rise delay={at('outro', 1) + 20}>
         <div style={{fontFamily: dm, fontSize: 26, color: C.muted, textAlign: 'center', lineHeight: 1.4}}>
           Information à but éducatif, pas un conseil en investissement.
           <br />
@@ -688,9 +705,62 @@ const Outro: React.FC = () => {
   );
 };
 
+// ---------- Sound ----------
+// Sound-effect cues: [scene, frame within scene, file, volume]
+const SFX: [SceneId, number, string, number][] = [
+  ['intro', at('intro', 1) + 6, 'pop', 0.5],
+  ['fed', at('fed', 0) + 20, 'pop', 0.45],
+  ['fed', at('fed', 1) + 6, 'pop', 0.35],
+  ['fed', at('fed', 2) + 6, 'pop', 0.35],
+  ['fed', at('fed', 2) + 40, 'pop', 0.35],
+  ['fed', at('fed', 3), 'pop', 0.45],
+  ['why', at('why', 2), 'pop', 0.4],
+  ['cpi', at('cpi', 0) + 40, 'pop', 0.4],
+  ['cpi', at('cpi', 1), 'pop', 0.4],
+  ['concl', at('concl', 1), 'pop', 0.4],
+  ['concl', at('concl', 2), 'pop', 0.4],
+  ['concl', at('concl', 3), 'pop', 0.55],
+];
+
+const Soundtrack: React.FC = () => {
+  const outroVoiceEnd = S.outro.from + at('outro', 1) + Math.ceil((voice.outro.duration - voice.outro.starts[1]) * FPS);
+  return (
+    <>
+      {/* Music bed: ducked under the voice, opens up on the intro and outro */}
+      <Audio
+        src={staticFile('audio/music.mp3')}
+        volume={(f) =>
+          interpolate(
+            f,
+            [0, LEAD, LEAD + 10, S.outro.from + at('outro', 0), outroVoiceEnd, outroVoiceEnd + 10],
+            [0.35, 0.35, 0.13, 0.13, 0.13, 0.35],
+            {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
+          )
+        }
+      />
+      {ORDER.map((id) => (
+        <Sequence key={id} from={S[id].from + LEAD} durationInFrames={S[id].dur - LEAD}>
+          <Audio src={staticFile(`audio/vo_${id}.wav`)} />
+        </Sequence>
+      ))}
+      {ORDER.slice(1).map((id) => (
+        <Sequence key={`w-${id}`} from={S[id].from - 8} durationInFrames={24}>
+          <Audio src={staticFile('audio/whoosh.wav')} volume={0.35} />
+        </Sequence>
+      ))}
+      {SFX.map(([id, f, file, vol], i) => (
+        <Sequence key={`s-${i}`} from={S[id].from + f} durationInFrames={10}>
+          <Audio src={staticFile(`audio/${file}.wav`)} volume={vol} />
+        </Sequence>
+      ))}
+    </>
+  );
+};
+
 // ---------- Main ----------
 export const FedDollar: React.FC = () => (
   <AbsoluteFill style={{background: C.bg}}>
+    <Soundtrack />
     <Background />
     <Header />
     <Sequence from={S.intro.from} durationInFrames={S.intro.dur}>
