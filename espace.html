@@ -20,6 +20,7 @@
       <span><span class="brand-name">Boussole</span><span class="brand-sub">TRADING</span></span>
     </a>
     <div class="head-actions">
+      <a class="login-link" href="admin.html" id="admin-link" hidden>Administration</a>
       <a class="login-link" href="index.html">Le site</a>
       <button type="button" class="btn ghost" id="logout">Se déconnecter</button>
     </div>
@@ -95,6 +96,7 @@
   const waText = encodeURIComponent('Bonjour, je suis ' + (prof.full_name || user.email) + ' (' + user.email + '). ');
   $('wa').href = 'https://wa.me/22667329472?text=' + waText;
   $('app').hidden = false;
+  sb.rpc('is_admin').then(({ data }) => { if (data) $('admin-link').hidden = false; });
 
   $('f-profile').addEventListener('submit', async e => {
     e.preventDefault();

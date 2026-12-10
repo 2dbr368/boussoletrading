@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F7F9FC">
+<title>Administration · Boussole Trading</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="head">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="Boussole Trading, accueil">
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#1463F3"/><circle cx="18" cy="18" r="10" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M18 9.5l3.6 8.5-3.6 8.5-3.6-8.5z" fill="#fff"/><path d="M18 18l3.6 8.5H14.4z" fill="#8DB5FF"/></svg>
+      <span><span class="brand-name">Boussole</span><span class="brand-sub">ADMIN</span></span>
+    </a>
+    <div class="head-actions">
+      <a class="login-link" href="espace.html">Mon espace</a>
+      <button type="button" class="btn ghost" id="logout">Se déconnecter</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap admin">
+  <div id="denied" class="empty" hidden style="margin-top:24px">
+    <h3>Accès réservé</h3>
+    <p class="muted">Ce compte n'a pas les droits d'administration.</p>
+    <p style="margin-top:16px"><a class="btn" href="espace.html">Retour à mon espace</a></p>
+  </div>
+
+  <div id="app" hidden>
+    <div class="admin-top">
+      <div>
+        <p class="eyebrow dot">Administration</p>
+        <h2>Membres et formules</h2>
+      </div>
+      <button type="button" class="btn ghost" id="reload">Actualiser</button>
+    </div>
+
+    <div class="tiles" style="margin-top:24px">
+      <div class="tile"><small>Membres inscrits</small><b id="k-total">—</b></div>
+      <div class="tile"><small>Abonnements actifs</small><b id="k-active">—</b></div>
+      <div class="tile"><small>Expirent sous 7 jours</small><b id="k-soon">—</b></div>
+      <div class="tile"><small>Sans formule</small><b id="k-none">—</b></div>
+    </div>
+
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="Rechercher un nom, un e-mail ou un numéro" aria-label="Rechercher">
+      <select id="filter" aria-label="Filtrer">
+        <option value="all">Tous les membres</option>
+        <option value="active">Actifs</option>
+        <option value="soon">Expirent sous 7 jours</option>
+        <option value="expired">Expirés</option>
+        <option value="none">Sans formule</option>
+      </select>
+    </div>
+
+    <div class="msg" id="msg" role="status"></div>
+    <div class="mlist" id="list"></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script>
+(async function(){
+  const sb = window.sb, $ = id => document.getElementById(id);
+  const NAMES = { aucune:'Aucune', pro:'Pro', premium:'Premium', vip:'VIP' };
+  const DAY = 864e5;
+  let members = [];
+
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { location.replace('connexion.html'); return; }
+  $('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.href = 'index.html'; });
+
+  const { data: isAdmin } = await sb.rpc('is_admin');
+  if (!isAdmin) { $('denied').hidden = false; return; }
+  $('app').hidden = false;
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fdate = d => new Date(d).toLocaleDateString('fr-FR', { day:'numeric', month:'short', year:'numeric' });
+  function state(m){
+    if (m.plan === 'aucune' || !m.plan_expires_at) return 'none';
+    const left = new Date(m.plan_expires_at) - Date.now();
+    if (left <= 0) return 'expired';
+    return left < 7 * DAY ? 'soon' : 'active';
+  }
+  function note(text, ok){ const m = $('msg'); m.textContent = text; m.className = 'msg' + (text ? ' show ' + (ok ? 'ok' : 'err') : ''); }
+
+  async function load(){
+    const { data, error } = await sb.rpc('admin_list_members');
+    if (error) { note('Chargement impossible : ' + error.message); return; }
+    members = data || [];
+    const st = members.map(state);
+    $('k-total').textContent = members.length;
+    $('k-active').textContent = st.filter(s => s === 'active' || s === 'soon').length;
+    $('k-soon').textContent = st.filter(s => s === 'soon').length;
+    $('k-none').textContent = st.filter(s => s === 'none').length;
+    render();
+  }
+
+  function render(){
+    const q = $('q').value.trim().toLowerCase(), f = $('filter').value;
+    const rows = members.filter(m => {
+      const s = state(m);
+      if (f === 'active' && !(s === 'active' || s === 'soon')) return false;
+      if (f !== 'all' && f !== 'active' && s !== f) return false;
+      return !q || [m.full_name, m.email, m.phone].some(v => (v || '').toLowerCase().includes(q));
+    });
+    if (!rows.length) {
+      $('list').innerHTML = `<div class="empty"><h3>${members.length ? 'Aucun membre ne correspond' : 'Aucun membre pour l\'instant'}</h3><p class="muted">${members.length ? 'Modifiez la recherche ou le filtre.' : 'Les inscrits apparaîtront ici.'}</p></div>`;
+      return;
+    }
+    $('list').innerHTML = rows.map(m => {
+      const s = state(m);
+      const badge = {
+        active:  `<span class="status on">${NAMES[m.plan]} · jusqu'au ${fdate(m.plan_expires_at)}</span>`,
+        soon:    `<span class="status soon">${NAMES[m.plan]} · expire le ${fdate(m.plan_expires_at)}</span>`,
+        expired: `<span class="status off">${NAMES[m.plan]} · expirée le ${fdate(m.plan_expires_at)}</span>`,
+        none:    `<span class="status off">Aucune formule</span>`
+      }[s];
+      const wa = (m.phone || '').replace(/[^\d]/g, '');
+      return `<div class="mrow" data-id="${m.id}">
+        <div>
+          <b>${esc(m.full_name) || '<span class="muted">Sans nom</span>'}</b>
+          <span class="sub">${esc(m.email)}</span><br>
+          <span class="sub">${wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener">${esc(m.phone)}</a>` : 'Pas de numéro'} · inscrit le ${fdate(m.created_at)}</span>
+        </div>
+        <div>${badge}</div>
+        <div class="actions">
+          <select aria-label="Formule pour ${esc(m.email)}">
+            <option value="pro"${m.plan==='pro'?' selected':''}>Pro</option>
+            <option value="premium"${m.plan==='premium'||m.plan==='aucune'?' selected':''}>Premium</option>
+            <option value="vip"${m.plan==='vip'?' selected':''}>VIP</option>
+          </select>
+          <button type="button" class="btn" data-act="add">${s === 'active' || s === 'soon' ? '+30 jours' : 'Activer 30 jours'}</button>
+          ${s !== 'none' ? '<button type="button" class="btn danger" data-act="off">Désactiver</button>' : ''}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  $('list').addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-act]'); if (!btn) return;
+    const row = btn.closest('.mrow'), m = members.find(x => x.id === row.dataset.id);
+    const plan = row.querySelector('select').value;
+    const off = btn.dataset.act === 'off';
+    const label = m.full_name || m.email;
+    if (!confirm(off ? `Désactiver la formule de ${label} ?` : `${NAMES[plan]} pour 30 jours à ${label} ?`)) return;
+    row.querySelectorAll('button').forEach(b => b.disabled = true);
+    const { error } = await sb.rpc('admin_set_plan', { p_user: m.id, p_plan: off ? 'aucune' : plan, p_days: off ? 0 : 30 });
+    if (error) { note('Échec : ' + error.message); row.querySelectorAll('button').forEach(b => b.disabled = false); return; }
+    note(off ? `Formule de ${label} désactivée.` : `${NAMES[plan]} activée pour ${label}.`, true);
+    load();
+  });
+
+  $('q').addEventListener('input', render);
+  $('filter').addEventListener('change', render);
+  $('reload').addEventListener('click', () => { note(''); load(); });
+  load();
+})();
+</script>
+</body>
+</html>
