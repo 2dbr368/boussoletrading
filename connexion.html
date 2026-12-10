@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F7F9FC">
+<title>Connexion · Boussole Trading</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="head">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="Boussole Trading, accueil">
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#1463F3"/><circle cx="18" cy="18" r="10" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M18 9.5l3.6 8.5-3.6 8.5-3.6-8.5z" fill="#fff"/><path d="M18 18l3.6 8.5H14.4z" fill="#8DB5FF"/></svg>
+      <span><span class="brand-name">Boussole</span><span class="brand-sub">TRADING</span></span>
+    </a>
+    <a class="login-link" href="index.html">← Retour au site</a>
+  </div>
+</header>
+
+<main class="auth">
+  <aside class="auth-side">
+    <h1>Votre espace<br>Boussole Trading.</h1>
+    <p>Retrouvez votre formule, sa date d'expiration et l'accès à votre groupe de signaux.</p>
+    <ul>
+      <li><svg width="18" height="18" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Suivi de votre abonnement Pro, Premium ou VIP</li>
+      <li><svg width="18" height="18" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Accès direct à votre groupe WhatsApp</li>
+      <li><svg width="18" height="18" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Résultats publiés, gains et pertes</li>
+    </ul>
+  </aside>
+
+  <section class="auth-main">
+    <div class="auth-box">
+      <h2 id="title">Connexion</h2>
+      <p class="muted" id="subtitle">Heureux de vous revoir.</p>
+
+      <div class="tabs" role="tablist" id="tabs">
+        <button type="button" role="tab" id="t-login" aria-selected="true" data-tab="login">Se connecter</button>
+        <button type="button" role="tab" id="t-signup" aria-selected="false" data-tab="signup">Créer un compte</button>
+      </div>
+
+      <div class="msg" id="msg" role="alert"></div>
+
+      <!-- Connexion -->
+      <form class="form" id="f-login" novalidate>
+        <div class="field"><label for="l-email">E-mail</label><input id="l-email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="l-pass">Mot de passe</label><input id="l-pass" type="password" autocomplete="current-password" required></div>
+        <div class="row-between"><span></span><button type="button" class="linkbtn" id="go-forgot">Mot de passe oublié ?</button></div>
+        <button class="btn lg block" type="submit">Se connecter</button>
+      </form>
+
+      <!-- Inscription -->
+      <form class="form" id="f-signup" hidden novalidate>
+        <div class="field"><label for="s-name">Nom complet</label><input id="s-name" type="text" autocomplete="name" required></div>
+        <div class="field"><label for="s-phone">Numéro WhatsApp</label><input id="s-phone" type="tel" autocomplete="tel" placeholder="+226 ..." required><p class="hint">Pour vous ajouter au groupe de votre formule.</p></div>
+        <div class="field"><label for="s-email">E-mail</label><input id="s-email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="s-pass">Mot de passe</label><input id="s-pass" type="password" autocomplete="new-password" minlength="8" required><p class="hint">8 caractères minimum.</p></div>
+        <button class="btn lg block" type="submit">Créer mon compte</button>
+      </form>
+
+      <!-- Mot de passe oublié -->
+      <form class="form" id="f-forgot" hidden novalidate>
+        <div class="field"><label for="r-email">E-mail du compte</label><input id="r-email" type="email" autocomplete="email" required></div>
+        <button class="btn lg block" type="submit">Recevoir le lien</button>
+        <button type="button" class="linkbtn" data-back>← Retour à la connexion</button>
+      </form>
+
+      <!-- Nouveau mot de passe (après le lien reçu par e-mail) -->
+      <form class="form" id="f-newpass" hidden novalidate>
+        <div class="field"><label for="n-pass">Nouveau mot de passe</label><input id="n-pass" type="password" autocomplete="new-password" minlength="8" required></div>
+        <button class="btn lg block" type="submit">Enregistrer</button>
+      </form>
+
+      <p class="auth-foot">Le trading comporte un risque de perte en capital.</p>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+<script>
+(function(){
+  const sb = window.sb;
+  const $ = id => document.getElementById(id);
+  const msg = $('msg');
+  const base = location.href.replace(/[^/]*([?#].*)?$/, '');
+  const forms = { login:$('f-login'), signup:$('f-signup'), forgot:$('f-forgot'), newpass:$('f-newpass') };
+  const texts = {
+    login:   ['Connexion', 'Heureux de vous revoir.'],
+    signup:  ['Créer un compte', 'Quelques secondes suffisent.'],
+    forgot:  ['Mot de passe oublié', 'Nous vous envoyons un lien pour le réinitialiser.'],
+    newpass: ['Nouveau mot de passe', 'Choisissez un nouveau mot de passe.']
+  };
+  let recovering = false;
+
+  function show(mode){
+    Object.entries(forms).forEach(([k,f]) => f.hidden = k !== mode);
+    $('tabs').hidden = !(mode === 'login' || mode === 'signup');
+    $('t-login').setAttribute('aria-selected', mode === 'login');
+    $('t-signup').setAttribute('aria-selected', mode === 'signup');
+    $('title').textContent = texts[mode][0];
+    $('subtitle').textContent = texts[mode][1];
+    note('');
+  }
+  function note(text, ok){
+    msg.textContent = text;
+    msg.className = 'msg' + (text ? ' show ' + (ok ? 'ok' : 'err') : '');
+  }
+  function busy(form, on){ form.querySelector('button[type=submit]').disabled = on; }
+  function fr(err){
+    const m = (err && err.message || '').toLowerCase();
+    if (m.includes('invalid login')) return 'E-mail ou mot de passe incorrect.';
+    if (m.includes('email not confirmed')) return 'Confirmez d\'abord votre e-mail : un lien vous a été envoyé.';
+    if (m.includes('already registered')) return 'Un compte existe déjà avec cet e-mail. Connectez-vous.';
+    if (m.includes('password')) return 'Mot de passe trop faible : 8 caractères minimum.';
+    if (m.includes('rate limit')) return 'Trop de tentatives. Réessayez dans quelques minutes.';
+    return 'Une erreur est survenue. Réessayez.';
+  }
+  const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
+  document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
+  $('go-forgot').addEventListener('click', () => show('forgot'));
+  document.querySelector('[data-back]').addEventListener('click', () => show('login'));
+
+  forms.login.addEventListener('submit', async e => {
+    e.preventDefault();
+    const email = $('l-email').value.trim(), password = $('l-pass').value;
+    if (!emailOk(email) || !password) return note('Saisissez votre e-mail et votre mot de passe.');
+    busy(forms.login, true);
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    busy(forms.login, false);
+    if (error) return note(fr(error));
+    location.href = 'espace.html';
+  });
+
+  forms.signup.addEventListener('submit', async e => {
+    e.preventDefault();
+    const full_name = $('s-name').value.trim(), phone = $('s-phone').value.trim();
+    const email = $('s-email').value.trim(), password = $('s-pass').value;
+    if (!full_name || !phone) return note('Indiquez votre nom et votre numéro WhatsApp.');
+    if (!emailOk(email)) return note('Adresse e-mail invalide.');
+    if (password.length < 8) return note('Mot de passe : 8 caractères minimum.');
+    busy(forms.signup, true);
+    const { data, error } = await sb.auth.signUp({
+      email, password,
+      options: { data: { full_name, phone }, emailRedirectTo: base + 'espace.html' }
+    });
+    busy(forms.signup, false);
+    if (error) return note(fr(error));
+    if (data.session) return location.href = 'espace.html';
+    forms.signup.reset();
+    note('Compte créé. Ouvrez l\'e-mail de confirmation que nous venons d\'envoyer à ' + email + ', puis connectez-vous.', true);
+  });
+
+  forms.forgot.addEventListener('submit', async e => {
+    e.preventDefault();
+    const email = $('r-email').value.trim();
+    if (!emailOk(email)) return note('Adresse e-mail invalide.');
+    busy(forms.forgot, true);
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: base + 'connexion.html' });
+    busy(forms.forgot, false);
+    if (error) return note(fr(error));
+    note('Si un compte existe pour cette adresse, un lien de réinitialisation vient d\'être envoyé.', true);
+  });
+
+  forms.newpass.addEventListener('submit', async e => {
+    e.preventDefault();
+    const password = $('n-pass').value;
+    if (password.length < 8) return note('Mot de passe : 8 caractères minimum.');
+    busy(forms.newpass, true);
+    const { error } = await sb.auth.updateUser({ password });
+    busy(forms.newpass, false);
+    if (error) return note(fr(error));
+    location.href = 'espace.html';
+  });
+
+  sb.auth.onAuthStateChange(event => {
+    if (event === 'PASSWORD_RECOVERY') { recovering = true; show('newpass'); }
+  });
+
+  const tab = new URLSearchParams(location.search).get('tab');
+  show(tab === 'inscription' ? 'signup' : 'login');
+
+  // Déjà connecté : direction l'espace membre (sauf réinitialisation en cours).
+  sb.auth.getSession().then(({ data }) => {
+    if (data.session && !recovering && !/type=recovery/.test(location.hash)) location.href = 'espace.html';
+  });
+})();
+</script>
+</body>
+</html>
