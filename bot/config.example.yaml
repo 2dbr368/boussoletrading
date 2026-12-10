@@ -1,0 +1,88 @@
+# Boussole Bot : configuration
+# Copier en config.yaml puis ajuster.
+
+# paper   : ordres simulés sur les prix réels (par défaut, aucun risque)
+# signals : n'envoie que les signaux (Telegram), aucun ordre
+# live    : ordres réels chez le broker (à n'activer qu'après des semaines de paper)
+mode: paper
+
+# true = compte démo / testnet du broker (OKX "demo trading")
+testnet: true
+
+account:
+  starting_equity: 10000      # utilisé en paper et en backtest
+
+risk:
+  risk_per_trade_pct: 0.5     # % du capital risqué entre entrée et stop
+  max_daily_loss_pct: 2.0     # le bot s'arrête pour la journée au-delà
+  max_consecutive_losses: 3   # pause jusqu'au lendemain (UTC)
+  max_trades_per_day: 12      # par instrument
+  cooldown_bars_after_loss: 5
+  max_leverage: 5             # plafond de notionnel / capital
+
+# Paramètres de stratégie par défaut, surchargeables par instrument
+strategy:
+  ema_fast: 21
+  ema_mid: 50
+  ema_slow: 200
+  rsi_len: 7
+  rsi_reset: 40               # le RSI doit être passé sous ce seuil (long)...
+  rsi_trigger: 50             # ...puis recroiser au-dessus de celui-ci
+  pullback_lookback: 6        # bougies où l'on cherche le contact avec l'EMA rapide
+  atr_len: 14
+  swing_lookback: 5
+  sl_atr_min: 0.8             # stop au minimum à 0.8 ATR
+  sl_atr_max: 2.0             # trade ignoré si le stop structurel dépasse 2 ATR
+  sl_buffer_atr: 0.1
+  min_atr_pct: 0.03           # marché trop calme en dessous (en % du prix)
+  max_atr_pct: 0.60           # marché trop violent au-dessus
+  tp_r: [1.0, 2.0, 3.0]       # TP1/TP2/TP3 en multiples du risque (R)
+  tp_split: [0.5, 0.3, 0.2]   # part de la position fermée à chaque TP
+  breakeven_after_tp1: true
+  max_bars_in_trade: 45       # sortie au temps (scalping)
+  use_vwap_filter: true
+  max_cost_r: 0.2             # trade refusé si frais+slippage > 20 % du risque
+
+instruments:
+  - name: BTC
+    broker: ccxt
+    exchange: okx
+    symbol: BTC/USDT:USDT     # perpétuel USDT
+    timeframe: 1m
+    sessions: []              # vide = 24/7
+    fee_pct: 0.05             # taker, par côté
+    slippage_pct: 0.01
+    max_spread_pct: 0.02
+
+  - name: GOLD
+    broker: ccxt
+    exchange: okx
+    symbol: XAU/USDT:USDT     # perpétuel or sur OKX
+    timeframe: 1m
+    sessions: ["07:00-10:30", "12:30-16:00"]   # UTC : ouverture Londres + New York
+    fee_pct: 0.05
+    slippage_pct: 0.01
+    max_spread_pct: 0.03
+    strategy:
+      min_atr_pct: 0.01
+      max_atr_pct: 0.30
+
+  # Variante or via MetaTrader 5 (Windows), décommenter pour l'utiliser :
+  # - name: XAUUSD
+  #   broker: mt5
+  #   symbol: XAUUSD
+  #   timeframe: 1m
+  #   server_utc_offset_hours: 2   # heure serveur du broker - UTC
+  #   sessions: ["07:00-10:30", "12:30-16:00"]
+  #   fee_pct: 0.0
+  #   slippage_pct: 0.005
+  #   max_spread_pct: 0.015
+  #   strategy:
+  #     min_atr_pct: 0.01
+  #     max_atr_pct: 0.30
+
+notifications:
+  telegram: false             # true pour publier les signaux sur le canal
+  journal_dir: journal
+
+poll_seconds: 5
