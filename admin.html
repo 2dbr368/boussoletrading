@@ -62,6 +62,32 @@
 
     <div class="msg" id="msg" role="status"></div>
     <div class="mlist" id="list"></div>
+
+    <section style="margin-top:56px" id="resultats">
+      <p class="eyebrow dot">Résultats publics</p>
+      <h2>Publier un résultat</h2>
+      <p class="muted" style="margin-top:6px">Chaque résultat ajouté ici apparaît aussitôt dans la section Résultats du site, gains comme pertes.</p>
+
+      <form class="panel form" id="f-res" novalidate style="margin-top:20px">
+        <div class="res-form">
+          <div class="field"><label for="r-date">Date de clôture</label><input id="r-date" type="date" required></div>
+          <div class="field"><label for="r-actif">Actif</label><input id="r-actif" list="actifs" placeholder="BTC/USD" maxlength="20" required>
+            <datalist id="actifs"><option>BTC/USD</option><option>ETH/USD</option><option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>EUR/JPY</option><option>GBP/JPY</option><option>XAU/USD</option></datalist></div>
+          <div class="field"><label for="r-sens">Sens</label><select id="r-sens"><option>Achat</option><option>Vente</option></select></div>
+          <div class="field"><label for="r-issue">Issue</label><select id="r-issue"><option value="TP1">TP1 atteint</option><option value="TP2">TP2 atteint</option><option value="TP3">TP3 atteint</option><option value="SL">Stop loss</option><option value="Manuel">Clôture manuelle</option></select></div>
+          <div class="field"><label for="r-entree">Entrée</label><input id="r-entree" inputmode="decimal" maxlength="20" required></div>
+          <div class="field"><label for="r-sl">Stop loss</label><input id="r-sl" inputmode="decimal" maxlength="20" required></div>
+          <div class="field"><label for="r-sortie">Sortie</label><input id="r-sortie" inputmode="decimal" maxlength="20" required></div>
+          <div class="field"><label for="r-res">Résultat (% du compte)</label><input id="r-res" inputmode="decimal" placeholder="1.8 ou -1" required></div>
+        </div>
+        <div class="field"><label for="r-why">Pourquoi (facultatif)</label><input id="r-why" maxlength="200" placeholder="Ex. : inflation US sous les attentes"></div>
+        <div class="msg" id="r-msg" role="status"></div>
+        <button class="btn" type="submit">Publier le résultat</button>
+      </form>
+
+      <h3 style="margin:32px 0 14px">Résultats publiés</h3>
+      <div class="mlist" id="r-list"></div>
+    </section>
   </div>
 </main>
 
@@ -163,6 +189,60 @@
   $('filter').addEventListener('change', render);
   $('reload').addEventListener('click', () => { note(''); load(); });
   load();
+
+  /* ---------- Résultats ---------- */
+  const ISSUE = { TP1:'TP1 validé', TP2:'TP2 validé', TP3:'TP3 validé', SL:'Stop loss', Manuel:'Clôture manuelle' };
+  const pct = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' %';
+  $('r-date').value = new Date().toLocaleDateString('en-CA');
+  $('r-issue').addEventListener('change', () => {
+    const v = $('r-res').value.trim();
+    if ($('r-issue').value === 'SL' && v && !v.startsWith('-')) $('r-res').value = '-' + v;
+  });
+  function rnote(text, ok){ const m = $('r-msg'); m.textContent = text; m.className = 'msg' + (text ? ' show ' + (ok ? 'ok' : 'err') : ''); }
+
+  async function loadResults(){
+    const { data, error } = await sb.from('results').select('*').order('closed_on', { ascending:false }).order('id', { ascending:false });
+    if (error) { $('r-list').innerHTML = '<p class="muted">Chargement impossible.</p>'; return; }
+    if (!data.length) { $('r-list').innerHTML = '<div class="empty"><h3>Aucun résultat publié</h3><p class="muted">Le site affiche « Premiers résultats bientôt publiés ».</p></div>'; return; }
+    $('r-list').innerHTML = data.map(r => {
+      const v = Number(r.res);
+      return `<div class="mrow" data-rid="${r.id}">
+        <div><b>${esc(r.actif)} · ${esc(r.sens)}</b><span class="sub">${fdate(r.closed_on + 'T12:00:00')} · ${esc(ISSUE[r.issue] || r.issue)}</span></div>
+        <div><span class="sub">Entrée ${esc(r.entree)} · SL ${esc(r.sl)} · Sortie ${esc(r.sortie)}</span><br><b style="color:${v >= 0 ? 'var(--green)' : 'var(--red)'}">${pct(v)}</b></div>
+        <div class="actions"><button type="button" class="btn danger" data-del>Supprimer</button></div>
+      </div>`;
+    }).join('');
+  }
+
+  $('f-res').addEventListener('submit', async e => {
+    e.preventDefault();
+    const g = id => $(id).value.trim();
+    let res = Number(g('r-res').replace(',', '.').replace('%', '').replace('+', '').replace(/\s/g, ''));
+    if (g('r-issue') === 'SL' && res > 0) res = -res; // un stop loss est toujours une perte
+    if (!g('r-date') || !g('r-actif') || !g('r-entree') || !g('r-sl') || !g('r-sortie') || g('r-res') === '') return rnote('Remplissez tous les champs (sauf « Pourquoi »).');
+    if (!isFinite(res) || res < -100 || res > 100) return rnote('Résultat invalide : un nombre en %, par exemple 1.8 ou -1.');
+    const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+    const { error } = await sb.from('results').insert({
+      closed_on: g('r-date'), actif: g('r-actif').toUpperCase(), sens: g('r-sens'), issue: g('r-issue'),
+      entree: g('r-entree'), sl: g('r-sl'), sortie: g('r-sortie'), res, pourquoi: g('r-why') || null
+    });
+    btn.disabled = false;
+    if (error) return rnote('Publication impossible : ' + error.message);
+    ['r-actif','r-entree','r-sl','r-sortie','r-res','r-why'].forEach(id => $(id).value = '');
+    rnote('Résultat publié sur le site.', true);
+    loadResults();
+  });
+
+  $('r-list').addEventListener('click', async e => {
+    if (!e.target.closest('[data-del]')) return;
+    const row = e.target.closest('.mrow');
+    if (!confirm('Supprimer ce résultat du site ?')) return;
+    const { error } = await sb.from('results').delete().eq('id', row.dataset.rid);
+    if (error) return rnote('Suppression impossible : ' + error.message);
+    rnote('Résultat supprimé.', true);
+    loadResults();
+  });
+  loadResults();
 })();
 </script>
 </body>

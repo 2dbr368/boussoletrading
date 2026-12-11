@@ -60,6 +60,7 @@
         <div class="field"><label for="s-phone">Numéro WhatsApp</label><input id="s-phone" type="tel" autocomplete="tel" placeholder="+226 ..." required><p class="hint">Pour vous ajouter au groupe de votre formule.</p></div>
         <div class="field"><label for="s-email">E-mail</label><input id="s-email" type="email" autocomplete="email" required></div>
         <div class="field"><label for="s-pass">Mot de passe</label><input id="s-pass" type="password" autocomplete="new-password" minlength="8" required><p class="hint">8 caractères minimum.</p></div>
+        <label class="check"><input type="checkbox" id="s-cgv"> <span>J'accepte les <a href="legal.html#cgv" target="_blank">conditions de vente</a> et la <a href="legal.html#confidentialite" target="_blank">politique de confidentialité</a>, et je comprends que le trading comporte un risque de perte.</span></label>
         <button class="btn lg block" type="submit">Créer mon compte</button>
       </form>
 
@@ -76,7 +77,7 @@
         <button class="btn lg block" type="submit">Enregistrer</button>
       </form>
 
-      <p class="auth-foot">Le trading comporte un risque de perte en capital.</p>
+      <p class="auth-foot">Le trading comporte un risque de perte en capital. · <a href="legal.html">Informations légales</a></p>
     </div>
   </section>
 </main>
@@ -145,6 +146,7 @@
     if (!full_name || !phone) return note('Indiquez votre nom et votre numéro WhatsApp.');
     if (!emailOk(email)) return note('Adresse e-mail invalide.');
     if (password.length < 8) return note('Mot de passe : 8 caractères minimum.');
+    if (!$('s-cgv').checked) return note('Cochez la case pour accepter les conditions.');
     busy(forms.signup, true);
     const { data, error } = await sb.auth.signUp({
       email, password,

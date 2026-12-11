@@ -387,6 +387,9 @@
         <a href="#methode">Méthode</a><a href="#resultats">Résultats</a><a href="#formules">Formules</a><a href="#faq">FAQ</a>
         <a href="https://wa.me/22667329472">WhatsApp</a>
         <a href="connexion.html">Espace membre</a>
+        <a href="legal.html">Mentions légales</a>
+        <a href="legal.html#cgv">CGV</a>
+        <a href="legal.html#confidentialite">Confidentialité</a>
       </nav>
     </div>
     <div class="legal">
@@ -399,14 +402,9 @@
 <a class="wa-float" href="https://wa.me/22667329472?text=Bonjour%2C%20j%27ai%20une%20question%20sur%20Boussole%20Trading" aria-label="Écrire sur WhatsApp"><svg width="28" height="28"><use href="#i-wa"/></svg></a>
 
 <script>
-/* =========================================================
-   RÉSULTATS — ajoutez chaque signal clôturé ici.
-   res : résultat en % du compte (négatif pour une perte).
-   Exemple :
-   { date:"2026-12-09", actif:"BTC/USD", sens:"Achat", entree:"97 450", sl:"96 200",
-     tp:"TP2", sortie:"99 900", res:1.8, pourquoi:"Inflation US sous les attentes" },
-   ========================================================= */
-const RESULTATS = [];
+/* Les résultats sont publiés depuis la page admin (admin.html) et lus ici depuis Supabase. */
+const SB_URL = 'https://dmnfvszcuezlxudnqsvj.supabase.co';
+const SB_KEY = 'sb_publishable_lIva9Xd4lHoBHbPZzy0Oag_zz72J6Di';
 
 (function(){
   document.getElementById('yr').textContent = new Date().getFullYear();
@@ -471,12 +469,17 @@ const RESULTATS = [];
     if(reduce){ t=1; draw(); setPlay(false); } else { draw(); setPlay(true); }
   })();
 
-  /* results */
-  (function(){
+  /* results (lus depuis Supabase) */
+  (async function(){
     const list=document.getElementById('resList');
     const pct=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toLocaleString('fr-FR',{maximumFractionDigits:2})+' %';
     const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    const R=RESULTATS.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    const LABEL={TP1:'TP1 validé',TP2:'TP2 validé',TP3:'TP3 validé',SL:'Stop loss',Manuel:'Clôture manuelle'};
+    let R=[];
+    try{
+      const r=await fetch(SB_URL+'/rest/v1/results?select=*&order=closed_on.desc,id.desc',{headers:{apikey:SB_KEY}});
+      if(r.ok) R=(await r.json()).map(x=>({...x,res:Number(x.res)}));
+    }catch(e){}
     if(R.length){
       const w=R.filter(r=>r.res>0), l=R.filter(r=>r.res<0), sum=a=>a.reduce((s,r)=>s+r.res,0);
       const set=(k,v)=>document.querySelector(`#resTiles [data-k="${k}"]`).textContent=v;
@@ -490,11 +493,11 @@ const RESULTATS = [];
         return;
       }
       list.innerHTML='<div class="res-grid">'+rows.map(r=>{
-        const win=r.res>0, d=new Date(r.date);
+        const win=r.res>0, d=new Date(r.closed_on+'T12:00:00');
         return `<article class="res">
           <div class="res-head"><div>
-            <span class="badge ${win?'':'loss'}">${win?esc(r.tp||'TP')+' validé':'Stop loss'}</span><span class="badge side">${esc(r.sens)}</span>
-            <h4>${esc(r.actif)}</h4><span class="date">${isNaN(d)?esc(r.date):d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'})}</span>
+            <span class="badge ${win?'':'loss'}">${esc(LABEL[r.issue]||r.issue)}</span><span class="badge side">${esc(r.sens)}</span>
+            <h4>${esc(r.actif)}</h4><span class="date">${d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'})}</span>
           </div><span class="pnl ${win?'':'neg'}">${pct(r.res)}</span></div>
           <div class="res-lv">
             <div><small>Entrée</small><b>${esc(r.entree)}</b></div>
